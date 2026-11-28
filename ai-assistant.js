@@ -170,9 +170,49 @@ Sen: "Merhaba! Size nasıl yardımcı olabiliriz? Detaylı bilgi için kısa bir
     }
 
     async callAIService(systemPrompt, userPrompt) {
-        // Simulated AI API call
-        // In real implementation, you would call OpenAI, Claude, or other AI service
-        
+        const selectedModel = this.settings.aiModel || document.getElementById('aiModel')?.value || '';
+        const apiKey = this.settings.apiKey || document.getElementById('apiKey')?.value?.trim() || '';
+
+        if (/^gemini-4(?:-|$)/i.test(selectedModel) && apiKey) {
+            const response = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${encodeURIComponent(apiKey)}`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        system_instruction: {
+                            parts: [{ text: systemPrompt }]
+                        },
+                        contents: [{
+                            parts: [{ text: userPrompt }]
+                        }],
+                        generationConfig: {
+                            maxOutputTokens: 8192,
+                            thinkingConfig: { thinkingLevel: 'LOW' }
+                        }
+                    })
+                }
+            );
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Gemini API error (${response.status}): ${errorText}`);
+            }
+
+            const data = await response.json();
+            const parts = data.candidates?.[0]?.content?.parts || [];
+            const text = parts
+                .filter((p) => !p.thought && typeof p.text === 'string')
+                .map((p) => p.text)
+                .join('')
+                .trim();
+
+            if (text) {
+                return text;
+            }
+        }
+
+        // Simulated AI API call fallback (demo mode or unconfigured provider)
         return new Promise((resolve) => {
             setTimeout(() => {
                 // Simulated AI responses based on message content
@@ -522,6 +562,8 @@ Sen: "Merhaba! Size nasıl yardımcı olabiliriz? Detaylı bilgi için kısa bir
 
     saveSettings() {
         const settings = {
+            aiModel: document.getElementById('aiModel')?.value || this.settings.aiModel || 'gemini-4-hydrogen',
+            apiKey: document.getElementById('apiKey')?.value?.trim() || this.settings.apiKey || '',
             bufferDelay: parseInt(document.getElementById('bufferDelay')?.value) * 1000 || this.settings.bufferDelay,
             workingHours: {
                 start: parseInt(document.getElementById('workingStart')?.value) || this.settings.workingHours.start,
